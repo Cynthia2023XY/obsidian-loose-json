@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 import {javascriptCandidates, repairCandidates, extractCandidates} from '../src/core/conversion';
 import {fragmentPlan, documentPlan, applyChanges} from '../src/core/engine';
 import {tokenize} from '../src/core/syntax';
-import {codeBlocks, fencedLog, generatedBlocks} from '../src/core/markdown';
+import {appendedLogBlocks, codeBlocks, fencedLog, generatedBlocks} from '../src/core/markdown';
 import {resolveLocale, translator, describe as message} from '../src/i18n';
 
 /** 不含真实接口数据的多段日志样例 */
@@ -30,6 +30,34 @@ describe('context-aware conversion', () => {
   it('keeps formatted candidates, protects quoted log text and excludes nested objects', () => {
     expect(extractCandidates('request={\n  "a": 1\n}').candidates).toHaveLength(1);
     expect(extractCandidates('message="{fake:1}" request={"child":{"a":1}}').candidates).toHaveLength(1);
+  });
+  it('extracts a JSON copy from a Java-style log without changing the record', () => {
+    // 模拟配置日志中的 URL 转义、超大整数及重复字段。
+    const source = String.raw`INFO data=Property{name='demo', key='42', value='{"url":"http\://example.test","id":9223372036854775807,"id":2,"name":"a, } ]"}'}`;
+    // 预览使用真实日志范围，插入结果单独生成。
+    const result = extractCandidates(source);
+    expect(result.diagnostics).toEqual([]);
+    expect(result.candidates).toHaveLength(1);
+    // 提取结果与源引号字段的范围绑定。
+    const [item] = result.candidates;
+    expect(item).toMatchObject({label: 'value', insertCopy: true});
+    expect(source.slice(item.from, item.to)).toBe(item.source);
+    expect(item.text).toContain('9223372036854775807');
+    expect(item.text.match(/"id"/g)).toHaveLength(2);
+    // 复制结果保留整条日志且生成标准 JSON 围栏。
+    const output = source + appendedLogBlocks(result.candidates, false);
+    expect(output.split('\n')[0]).toBe(source);
+    expect(JSON.parse(codeBlocks(output)[0].content)).toEqual({url: 'http://example.test', id: 2, name: 'a, } ]'});
+  });
+  it('recognizes similar wrappers and escaped values while ignoring unrelated quoted text', () => {
+    // 包装内只处理顶层数据字段，并允许普通日志中的明确赋值。
+    const source = String.raw`INFO entry=Envelope{label='payload={"fake":true}', nested=Other{value='{"hidden":true}'}, payload='[1,{"ok":true}]'} | response="{\"ok\":false}" | message='{"ignored":true}'`;
+    // 候选顺序与原现场日志一致。
+    const result = extractCandidates(source);
+    expect(result.candidates.map(item => item.label)).toEqual(['payload', 'response']);
+    expect(result.candidates.map(item => JSON.parse(item.text))).toEqual([[1, {ok: true}], {ok: false}]);
+    expect(extractCandidates("INFO data=Property{value='{\"x\":1}'").candidates).toEqual([]);
+    expect(extractCandidates("INFO data=Property{value='{\"x\":}' }").candidates).toEqual([]);
   });
   it.each(['null', 'true', '123', '"hello"'])('accepts explicitly selected scalar %s', source => {
     expect(javascriptCandidates(source).candidates).toHaveLength(1);

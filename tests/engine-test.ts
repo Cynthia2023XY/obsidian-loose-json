@@ -1,7 +1,43 @@
 import {describe, expect, it} from 'vitest';
-import {applyChanges, decodePlan, DEFAULT_OPTIONS, documentPlan, fragmentPlan, javascriptLiteral} from '../src/core/engine';
+import {applyBlockButtonChanges, applyChanges, blockButtonPlan, decodePlan, DEFAULT_OPTIONS, documentPlan, fragmentPlan, javascriptLiteral} from '../src/core/engine';
 import {blockBody, codeBlocks, proseRanges} from '../src/core/markdown';
 import {layout, parseData, tokenize} from '../src/core/syntax';
+
+describe('日志代码块按钮原地排版', () => {
+  it('保留外层日志、URL 转义、原数值及非目标行', () => {
+    // 合成带引用容器、原始 URL 转义及未加引用前缀空行的日志。
+    const payload = String.raw`{"url":"http\://example.test","text":"a\\b\n","id":9223372036854775807,"amount":2.00}`;
+    // 通过引用代码块保留 CRLF，并保留日志前后缀。
+    const note = "> ~~~json\r\n> INFO data=Property{key='1', value=' " + payload + " '} done\r\n \r\n> next line\r\n> ~~~\r\n";
+    // 原围栏及代码块正文范围。
+    const [block] = codeBlocks(note);
+    // 变更只覆盖未经解码的 JSON。
+    const plan = blockButtonPlan(block.content);
+    expect(plan.changes).toHaveLength(1);
+    expect(plan.changes[0].before).toBe(payload);
+    expect(tokenize(plan.changes[0].after).map(token => token.raw)).toEqual(tokenize(payload).map(token => token.raw));
+    // 将新增换行补上引用前缀，既有日志及外围空白逐字不变。
+    const body = applyBlockButtonChanges(note.slice(block.bodyFrom, block.bodyTo), block, plan.changes);
+    expect(body).toBe(note.slice(block.bodyFrom, block.bodyTo).replace(payload, layout(payload, '  ').split('\n').join('\r\n> ')));
+    // 将同一个按钮作用于已排版内容时不会再次改写。
+    const [formatted] = codeBlocks(note.slice(0, block.bodyFrom) + body + note.slice(block.bodyTo));
+    expect(blockButtonPlan(formatted.content).changes).toEqual([]);
+  });
+  it('识别已展开的独立引号字段，保留需解码的字段', () => {
+    // 直接赋值字段排版后仍有完整的外层引号。
+    const source = 'INFO value=\'{"items":[{"x":1}]}\'';
+    // 首次格式化在当前日志里展开 JSON。
+    const formatted = applyChanges(source, blockButtonPlan(source).changes);
+    expect(formatted).toBe('INFO value=\'{\n  "items": [\n    {\n      "x": 1\n    }\n  ]\n}\'');
+    expect(blockButtonPlan(formatted).changes).toEqual([]);
+    // 双重编码的字段需要解码才是 JSON，原地排版不写回解码结果。
+    const encoded = String.raw`INFO data=Property{value="{\"x\":1}"}`;
+    // 可用独立提取命令处理这类字段。
+    const skipped = blockButtonPlan(encoded);
+    expect(skipped.changes).toEqual([]);
+    expect(skipped.skipped[0].cause?.code).toBe('error.encodedLogField');
+  });
+});
 
 describe('宽松排版的原文保持契约', () => {
   it('保留大整数、小数原文、重复字段和字符串中的标点', () => {

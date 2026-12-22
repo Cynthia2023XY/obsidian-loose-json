@@ -1,5 +1,5 @@
 import {translator, describe, errorDiagnostic, type Translator} from './i18n';
-import {fencedLog, generatedBlocks} from './core/markdown';
+import {appendedLogBlocks, fencedLog, generatedBlocks} from './core/markdown';
 import type {Conversion, Output} from './core/conversion';
 import {App, Modal, Notice} from 'obsidian';
 import type {Change, Plan} from './core/engine';
@@ -115,7 +115,8 @@ export class ConversionModal extends Modal {
   onOpen(): void {
     this.titleEl.setText(this.t(this.mode === 'javascript' ? 'jsTitle' : this.mode === 'repair' ? 'repairTitle' : 'extractTitle'));
     this.modalEl.addClass('loose-json-modal');
-    this.contentEl.createEl('p', {text: this.t(this.mode === 'javascript' ? 'jsHint' : this.mode === 'extract' ? 'extractHint' : 'conversionHint')});
+    // 选中引号字段时，提示本次写入会追加副本。
+    const hint = this.contentEl.createEl('p', {text: this.t(this.mode === 'javascript' ? 'jsHint' : this.mode === 'extract' ? 'extractHint' : 'conversionHint')});
     // 结果候选保留顺序，不默认合并日志记录。
     const selected = new Set(this.mode === 'javascript' ? [] : this.result.candidates);
     // 可展开查看完整日志结果，候选勾选变化时同步刷新。
@@ -123,8 +124,22 @@ export class ConversionModal extends Modal {
     complete?.createEl('summary', {text: this.t('extractPreview')});
     // 日志完整结果始终使用纯文本展示，避免解释用户日志中的 HTML。
     const completePreview = complete?.createEl('pre');
-    // 完整结果与实际应用使用同一范围拼接函数。
-    const refreshComplete = (): void => {completePreview?.setText(fencedLog(this.source, this.result.candidates.filter(item => selected.has(item)), this.source.includes('\r\n') ? '\r\n' : '\n'));};
+    // 预览和复制沿用应用时的代码块生成方式。
+    const logResult = (items: Output[]): string => {
+      // 保留日志来源的换行风格。
+      const eol = this.source.includes('\r\n') ? '\r\n' : '\n';
+      return items.some(item => item.insertCopy)
+        ? this.source + appendedLogBlocks(items, this.source.endsWith('\n'), '', eol)
+        : fencedLog(this.source, items, eol);
+    };
+    // 更新选中候选对应的整段日志结果和写入提示。
+    const refreshComplete = (): void => {
+      if (!completePreview) return;
+      // 预览中选中的候选仍按原日志顺序输出。
+      const items = this.result.candidates.filter(item => selected.has(item));
+      hint.setText(this.t(items.some(item => item.insertCopy) ? 'extractCopyHint' : 'extractHint'));
+      completePreview.setText(logResult(items));
+    };
     refreshComplete();
     // 候选和当前输出形态的关联。
     const outputs = new Map<Output, string>();
@@ -185,7 +200,7 @@ export class ConversionModal extends Modal {
     };
     // 统一绑定用户明确触发的操作。
     const action = (key: string, execute: () => void): void => {this.contentEl.createEl('button', {text: this.t(key)}).addEventListener('click', () => {try {execute();} catch (error) {new Notice(describe(errorDiagnostic(error), this.t));}});};
-    action('copy', () => {const items = choose(); if (!items.length) return; void navigator.clipboard.writeText(this.mode === 'extract' ? fencedLog(this.source, items, this.source.includes('\r\n') ? '\r\n' : '\n') : items.length === 1 ? items[0].text : generatedBlocks(items.map(item => ({text: item.text, label: item.label})))).then(() => new Notice(this.t('copied')), () => new Notice(this.t('copyFailed')));});
+    action('copy', () => {const items = choose(); if (!items.length) return; void navigator.clipboard.writeText(this.mode === 'extract' ? logResult(items) : items.length === 1 ? items[0].text : generatedBlocks(items.map(item => ({text: item.text, label: item.label})))).then(() => new Notice(this.t('copied')), () => new Notice(this.t('copyFailed')));});
     if (this.mode === 'extract') {
       action('apply', () => {const items = choose(); if (items.length) {this.write(items, true); this.close();}});
     } else if (this.mode !== 'javascript') {

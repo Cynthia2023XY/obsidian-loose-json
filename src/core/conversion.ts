@@ -109,9 +109,20 @@ export function repairCandidates(source: string, options: Options = DEFAULT_OPTI
   return result;
 }
 
-/** 日志拆块仅提取完整外层数据，不尝试修复 */
+/** 提取完整日志数据并为带引号的字段生成独立的标准 JSON 副本 */
 export function extractCandidates(source: string, options = DEFAULT_OPTIONS): Conversion {
-  // 原标签和顺序用于展示，不把相邻记录自动配对。
-  const found = detect(source);
-  return {diagnostics: found.diagnostics, candidates: found.candidates.map(candidate => ({...candidate, text: layout(candidate.parsed, options.indent, options.compactArrays), object: candidate.parsed, warnings: []}))};
+  // 保留原字段标签、候选顺序和独立诊断。
+  const found = detect(source, false, true);
+  // 单个无法生成标准 JSON 的字段不影响同一记录的其他候选。
+  const candidates: Output[] = [];
+  for (const candidate of found.candidates) {
+    try {
+      // 引号字段生成标准 JSON，保留数值 token、重复键和字段顺序。
+      const object = candidate.insertCopy ? strict(parseData(candidate.parsed)) : candidate.parsed;
+      candidates.push({...candidate, text: layout(object, options.indent, options.compactArrays), object, warnings: []});
+    } catch (error) {
+      found.diagnostics.push({code: 'diagnostic.at', params: {location: String(candidate.from + 1)}, cause: error instanceof DataError ? error.diagnostic : {code: 'error.incompleteValue'}});
+    }
+  }
+  return {diagnostics: found.diagnostics, candidates};
 }

@@ -3,7 +3,7 @@ import type {Options, Plan} from './core/engine';
 /** 构建时注入的工作线程代码，不进行网络加载 */
 declare const LOOSE_JSON_WORKER: string;
 /** 后台任务支持的处理方式 */
-export type Operation = 'fragment' | 'document' | 'javascript' | 'decode' | 'repair' | 'extract';
+export type Operation = 'fragment' | 'document' | 'javascript' | 'decode' | 'repair' | 'extract' | 'block-button';
 /** 主线程与工作线程共享的数据协议 */
 export interface Request {operation: Operation; source: string; options: Options; loose?: boolean}
 /** 每次操作使用可取消的独立线程，退出弹窗即终止计算 */

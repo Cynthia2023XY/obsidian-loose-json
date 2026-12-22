@@ -1,6 +1,6 @@
 import {DataError, errorDiagnostic, type Diagnostic} from '../i18n';
-import {structureRange} from './candidates';
-import {blockBody, codeBlocks, proseRanges, type Range} from './markdown';
+import {detect, structureRange} from './candidates';
+import {blockBody, codeBlocks, proseRanges, type CodeBlock, type Range} from './markdown';
 import {decodeString, IDENTIFIER, keyName, layout, parseData, tokenize, type DataNode} from './syntax';
 
 /** 用户可配置的排版与转换行为 */
@@ -62,6 +62,67 @@ export function fragmentPlan(source: string, options = DEFAULT_OPTIONS, loose = 
     i = end - 1;
   }
   return plan;
+}
+
+/** 按钮只重排日志字段内未经解码的数据，普通代码块沿用片段排版 */
+export function blockButtonPlan(source: string, options = DEFAULT_OPTIONS): Plan {
+  // 已有的日志识别器同时定位原文和解码后才合法的数据。
+  const found = detect(source, false, true);
+  // 引号字段命中时保护整段日志，普通片段仍按原有规则处理。
+  const quoted = found.candidates.filter(candidate => candidate.insertCopy);
+  if (!quoted.length) return fragmentPlan(source, options, true);
+  // 原地排版结果仅覆盖 JSON 正文。
+  const plan: Plan = {changes: [], skipped: []};
+  for (const candidate of quoted) {
+    // 保留引号和它们以内、JSON 以外的原始空白。
+    const inner = candidate.source.slice(1, -1);
+    if (inner.trim() !== candidate.parsed) {
+      plan.skipped.push({code: 'diagnostic.at', params: {location: String(candidate.from + 1)}, cause: {code: 'error.encodedLogField'}});
+      continue;
+    }
+    // 排版器校验前后 token 一致，不对内部字符串重新编码。
+    const after = layout(candidate.parsed, options.indent, options.compactArrays);
+    if (after === candidate.parsed) continue;
+    // 源范围从 JSON 开始处计数，排除外层引号及空白。
+    const from = candidate.from + 1 + inner.indexOf(candidate.parsed);
+    plan.changes.push({from, to: from + candidate.parsed.length, before: candidate.parsed, after, label: candidate.label});
+  }
+  return plan;
+}
+
+/** 将按钮修改映射回源行，只为新增换行补上容器前缀 */
+export function applyBlockButtonChanges(body: string, block: CodeBlock, changes: Change[]): string {
+  // 源行保留原前缀和实际换行，裸行使用解析代码块时的换行风格。
+  const rows = body.match(/[^\n]*\n|[^\n]+$/g) ?? [];
+  // 每行在裸代码块和原文中的正文起点。
+  const positions: {plain: number; original: number}[] = [];
+  // 分别累计裸代码和原文的行起点。
+  let plain = 0;
+  // 原文偏移包含容器前缀。
+  let original = 0;
+  for (const row of rows) {
+    // 引用或列表中没有前缀的空行保留原样。
+    const length = row.replace(/\r?\n$/, '').length;
+    // 裸代码块剥掉的前缀或纯空白。
+    const prefixLength = row.startsWith(block.prefix) ? block.prefix.length : length;
+    positions.push({plain, original: original + prefixLength});
+    plain += length - prefixLength + block.eol.length;
+    original += row.length;
+  }
+  // 已按源位置顺序处理的行索引。
+  let line = 0;
+  // 把 JSON 正文中的偏移定位到同一行的 Markdown 原文位置。
+  const originalOffset = (offset: number): number => {
+    while (line + 1 < positions.length && positions[line + 1].plain <= offset) line++;
+    return positions[line].original + offset - positions[line].plain;
+  };
+  return applyChanges(body, [...changes].sort((a, b) => a.from - b.from).map(change => {
+    // 正文范围以外的任何字符都从原文保留。
+    const from = originalOffset(change.from);
+    // 结束位置在包含容器前缀的源代码块中。
+    const to = originalOffset(change.to);
+    return {...change, from, to, before: body.slice(from, to), after: change.after.split(/\r?\n/).join(block.eol + block.prefix)};
+  }));
 }
 
 /** 仅替换已确认的范围，拒绝过期预览和重叠修改 */

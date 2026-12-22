@@ -3,8 +3,8 @@ import type {Conversion, Output} from './core/conversion';
 import {Compartment} from '@codemirror/state';
 import type {EditorView} from '@codemirror/view';
 import {getLanguage, Editor, MarkdownRenderChild, MarkdownView, Modal, Notice, Plugin, PluginSettingTab, Setting, TFile, type MarkdownPostProcessorContext} from 'obsidian';
-import {applyChanges, DEFAULT_OPTIONS, type Change, type Options, type Plan} from './core/engine';
-import {blockBody, codeBlocks, fencedLog, generatedBlocks, type CodeBlock} from './core/markdown';
+import {applyBlockButtonChanges, applyChanges, DEFAULT_OPTIONS, type Change, type Options, type Plan} from './core/engine';
+import {appendedLogBlocks, blockBody, codeBlocks, fencedLog, generatedBlocks, type CodeBlock} from './core/markdown';
 import {buttonsEnabled, buttonLabels, editorButtons, unlabelledButtonsEnabled} from './editor-buttons';
 import {CBC_SHARED_HEADERS, CBC_TOOLBARS, CodeblockToolbar} from './codeblock-toolbar';
 import {startJob, type Operation} from './jobs';
@@ -214,7 +214,7 @@ export default class LooseJsonPlugin extends Plugin {
     } catch (error) {new Notice(describe(errorDiagnostic(error), this.t));}
   }
 
-  /** 日志提取在原位置包围数据，其他转换按用户选择插入副本或替换目标 */
+  /** 按预览方式写入日志拆块、字段副本或其他转换结果 */
   private writeGenerated(editor: Editor, target: Target, items: Output[], replace: boolean, extract: boolean): void {
     // 容器和换行风格沿用来源。
     const parent = target.block ?? target.parentBlock;
@@ -222,6 +222,17 @@ export default class LooseJsonPlugin extends Plugin {
     const eol = parent?.eol ?? (target.snapshot.includes('\r\n') ? '\r\n' : '\n');
     // 来源代码块的引用或列表缩进。
     const prefix = parent?.prefix ?? '';
+    if (extract && items.some(item => item.insertCopy)) {
+      if (parent && !parent.supported) throw new DataError('error.container');
+      // 新围栏插在原代码块或所选日志的末行之后，源日志无需重写。
+      const nextLine = target.snapshot.indexOf('\n', Math.max(target.from, target.to - 1));
+      // 独立代码块从日志外围开始插入。
+      const end = parent?.to ?? (nextLine < 0 ? target.snapshot.length : nextLine + 1);
+      // 仅插入生成的围栏，支持一次撤销。
+      const after = appendedLogBlocks(items, target.snapshot[end - 1] === '\n', prefix, eol);
+      this.applyEditor(editor, target.snapshot, [{from: end, to: end, before: '', after, label: ''}]);
+      return;
+    }
     if (extract) {
       // 选区在外层围栏内部时不能只替换局部而生成嵌套围栏。
       if (target.parentBlock && target.parentBlock.prefix) throw new DataError('error.extractContainer');
@@ -270,6 +281,19 @@ export default class LooseJsonPlugin extends Plugin {
     else {apply(plan.changes); if (plan.skipped.length) new Notice(this.t('skippedCount', {count: plan.skipped.length}));}
   }
 
+  /** 编辑和阅读模式的按钮都在原代码块内应用排版 */
+  private async formatBlockButton(snapshot: string, block: CodeBlock, isCurrent: () => boolean, write: (change: Change) => void): Promise<void> {
+    // 后台生成代码块内的 JSON 排版方案。
+    const plan = await this.compute('block-button', block.content);
+    if (!isCurrent()) throw new DataError('error.stale');
+    // 只更新原块正文，损坏片段仍需经过预览。
+    this.handlePlan(plan, changes => {
+      // 保留原代码块正文中未被选为排版范围的每个字符。
+      const before = snapshot.slice(block.bodyFrom, block.bodyTo);
+      write({from: block.bodyFrom, to: block.bodyTo, before, after: applyBlockButtonChanges(before, block, changes), label: ''});
+    }, plan.changes.some(change => !!change.warning));
+  }
+
   /** 编辑器按钮只修改所属代码块，结果完成前核验整个快照 */
   private async formatEditorBlock(view: EditorView, from: number): Promise<void> {
     this.editorViews.add(view);
@@ -279,16 +303,12 @@ export default class LooseJsonPlugin extends Plugin {
       // 当前操作所属的真实代码块。
       const block = codeBlocks(snapshot).find(item => item.from === from);
       if (!block?.supported) throw new DataError('error.stale');
-      // 按源位置规划的修改候选与跳过原因。
-      const plan = await this.compute('fragment', block.content, true);
-      // 核验源快照后应用到所属编辑器。
-      const apply = (changes: Change[]): void => {
-        if (!view.dom.isConnected || view.state.doc.toString() !== snapshot) throw new DataError('error.stale');
-        view.dispatch({changes: {from: block.bodyFrom, to: block.bodyTo, insert: blockBody(block, applyChanges(block.content, changes))}, userEvent: 'input'});
-      };
-      if (plan.skipped.length || plan.changes.some(change => change.warning)) this.handlePlan(plan, apply, plan.changes.some(change => !!change.warning));
-      else if (plan.changes.length) apply(plan.changes);
-      else new Notice(this.t('none'));
+      // 按钮只写回发起操作且快照仍有效的编辑器。
+      const isCurrent = (): boolean => view.dom.isConnected && view.state.doc.toString() === snapshot;
+      await this.formatBlockButton(snapshot, block, isCurrent, change => {
+        if (!isCurrent()) throw new DataError('error.stale');
+        view.dispatch({changes: {from: change.from, to: change.to, insert: change.after}, userEvent: 'input'});
+      });
     } catch (error) {new Notice(describe(errorDiagnostic(error), this.t));}
   }
 
@@ -346,7 +366,12 @@ export default class LooseJsonPlugin extends Plugin {
       const view = leaf.view;
       if (!(view instanceof MarkdownView) || view.editor.getValue() !== snapshot) throw new DataError('error.stale');
       view.editor.setCursor(view.editor.offsetToPos(candidates[0].bodyFrom));
-      await this.runEditor(view.editor, 'fragment');
+      // 换页或编辑源笔记后停止应用，保留阅读模式的源范围核验。
+      const isCurrent = (): boolean => leaf.view === view && view.file === file && view.editor.getValue() === snapshot;
+      await this.formatBlockButton(snapshot, candidates[0], isCurrent, change => {
+        if (!isCurrent()) throw new DataError('error.stale');
+        view.editor.transaction({changes: [{from: view.editor.offsetToPos(change.from), to: view.editor.offsetToPos(change.to), text: change.after}]});
+      });
     } catch (error) {new Notice(describe(errorDiagnostic(error), this.t));}
   }
 }

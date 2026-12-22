@@ -125,6 +125,12 @@ export function generatedBlocks(items: {text: string; label: string}[], prefix =
   }).join('\n\n').split(/\r?\n/).map(line => prefix + line).join(eol);
 }
 
+/** 生成追加到日志原文之后的独立 JSON 代码块 */
+export function appendedLogBlocks(items: {text: string}[], endsWithNewline: boolean, prefix = '', eol = '\n'): string {
+  if (!items.length) return '';
+  return (endsWithNewline ? eol : eol + eol) + generatedBlocks(items.map(item => ({text: item.text, label: ''})), prefix, eol) + eol + eol;
+}
+
 /** 将选中数据在日志原位置包成围栏，范围之外的每个字符均原样保留 */
 export function fencedLog(source: string, items: {from: number; to: number; source: string; text: string}[], eol = '\n', context: {before?: string; after?: string} = {}): string {
   // 按原始偏移一次拼接，不因先修改前面的片段而移动后续位置。

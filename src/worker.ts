@@ -1,6 +1,6 @@
 import {DataError, errorDiagnostic} from './i18n';
 import {javascriptCandidates, repairCandidates, extractCandidates} from './core/conversion';
-import {decodePlan, documentPlan, fragmentPlan} from './core/engine';
+import {blockButtonPlan, decodePlan, documentPlan, fragmentPlan} from './core/engine';
 import type {Request} from './jobs';
 /** 工作线程只计算文本，不访问 vault、DOM 或剪贴板 */
 self.onmessage = (event: MessageEvent<Request>): void => {
@@ -13,6 +13,7 @@ self.onmessage = (event: MessageEvent<Request>): void => {
       : request.operation === 'javascript' ? javascriptCandidates(request.source, request.options)
       : request.operation === 'repair' ? repairCandidates(request.source, request.options)
       : request.operation === 'extract' ? extractCandidates(request.source, request.options)
+      : request.operation === 'block-button' ? blockButtonPlan(request.source, request.options)
       : request.operation === 'decode' ? decodePlan(request.source, request.options)
       : fragmentPlan(request.source, request.options, request.loose);
     self.postMessage({result});

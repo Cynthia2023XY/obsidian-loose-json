@@ -43,7 +43,7 @@ The interface supports Chinese and English, following Obsidian by default. Choos
 | Copy as JavaScript | Complete values, property fragments and log-wrapped data are supported. Choose a candidate and automatic/object/property output; the original note is unchanged. |
 | Decode stringified JSON fields | Review fields whose string values contain JSON objects/arrays, then apply selected changes. This changes their data types. |
 | Repair to strict JSON | Review safe JSON5 normalization and structural closure. Copy or insert a separate result by default; replacing the source is explicit. Missing strings or field values are never invented. |
-| Extract log JSON into code blocks | Wrap selected outer data values, including clearly labelled `null` responses, in code blocks at their original positions. Preserve surrounding logs and record order; review and apply in one undoable change. |
+| Extract log JSON into code blocks | Wrap selected outer data values, including clearly labelled `null` responses, in code blocks at their original positions. Selecting a quoted log field inserts the selected results below the original log. Review and apply in one undoable change. |
 | Create sample note | Create and open a fresh sample at the vault root, leaving existing notes intact. |
 | View last processing details | Inspect skipped fragments and conversion warnings locally. |
 
@@ -62,11 +62,13 @@ After pasting API responses or application logs into Obsidian, choose a command 
 | Format JSON throughout the current note | Format JSON fragments in this document | Review and apply selected changes |
 | Reuse API data as JavaScript arguments | Copy as JavaScript | Copy an object literal without changing the note |
 | Read escaped JSON strings returned by a CMS | Decode stringified JSON fields | Selected string fields become objects or arrays |
-| Explore a long log without knowing where to start | Extract log JSON into code blocks | Each selected JSON value becomes a separate block at its original position |
+| Explore a long log without knowing where to start | Extract log JSON into code blocks | Split selected JSON into separate blocks, or copy quoted log fields into blocks below the log |
 
 Open the command palette in editing mode and search for the commands above. A selection takes priority. Without a selection, place the cursor inside a `json` or unlabelled code block, except when using the document-wide command. Code-block buttons format data; use commands for conversion and log splitting.
 
 ### 1. Read request data inside a log code block
+
+For logs such as `Property{key='demo', value='{"enabled":true}'}`, click the block’s Format button to expand the JSON inside `value` in place. Formatting changes only JSON whitespace and preserves quotes, escapes and surrounding log text. Use Extract log JSON into code blocks to make a copy of fields that require decoding.
 
 Use this when a log contains a large JSON payload compressed onto one line. Click the block’s Format button, or place the cursor inside it and run Format JSON block or selection. The log below works in either a `json` or an unlabelled code block.
 
@@ -343,7 +345,7 @@ If a snippet does not change, run View last processing details to inspect skippe
 
 ### Extract log JSON in place
 
-The extraction command formats selected JSON at its original location and wraps it in an independent `json` code block. Surrounding log text, separators and record order remain intact; unselected candidates remain unchanged. Review the full log result, then apply the selected changes in one undoable operation. No request/response headings are inserted. If the source is an entire log code block, its outer fence is removed so the new JSON fences can render independently. Partial selections inside ordinary fences preserve the other body text; partial selections inside quoted/list containers are rejected rather than generating invalid nested fences.
+The extraction command formats plain JSON at its original location and wraps it in an independent `json` code block. Surrounding log text, separators and record order remain intact. When the selection includes a quoted log field, the command inserts the selected results as separate blocks below the original log. Review the full log result, then apply the selected changes in one undoable operation. For plain JSON extraction from an entire log code block, the outer fence is removed so the new fences can render independently. Plain JSON extracted from a partial selection preserves the rest of an ordinary fenced block. Inside quote and list containers, select the entire log block for plain JSON extraction.
 
 ## Privacy and compatibility
 
