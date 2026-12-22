@@ -1,0 +1,63 @@
+tests/conversion-test.ts
+  s_08bb3362b03ef4::t_2f67378f2bb2b9 5
+  s_08bb3362b03ef4::t_3a5fa6982d529e 34-61
+versions.json
+  s_08bb3362b03ef4::t_6050cfb289e72e 1
+src/core/conversion.ts
+  s_08bb3362b03ef4::t_ca926fece2e3e2 112,114-127
+manifest.json
+  s_08bb3362b03ef4::t_6050cfb289e72e 4
+src/worker.ts
+  s_08bb3362b03ef4::t_ce969dfae2c8ae 3,16
+src/jobs.ts
+  s_08bb3362b03ef4::t_e0c88e2b8744cd 6
+src/modals.ts
+  s_08bb3362b03ef4::t_ca926fece2e3e2 2,118-119,127-142,203
+src/core/markdown.ts
+  s_08bb3362b03ef4::t_ca926fece2e3e2 128-133
+src/i18n.ts
+  s_08bb3362b03ef4::t_ce969dfae2c8ae 23
+  s_08bb3362b03ef4::t_ca926fece2e3e2 31
+tests/engine-test.ts
+  s_08bb3362b03ef4::t_488c584ca203b3 2,6-40
+  s_08bb3362b03ef4::t_738462a652f09f 41
+src/main.ts
+  s_08bb3362b03ef4::t_9bdc8070d7b0fb 228
+  s_08bb3362b03ef4::t_ce969dfae2c8ae 7,284,286-287,289
+  s_08bb3362b03ef4::t_c6f856f42cd7bb 6,290-294
+  s_08bb3362b03ef4::t_ca926fece2e3e2 217,225-227,229-235
+  s_08bb3362b03ef4::t_e0c88e2b8744cd 285,288,295-296,306-311,369-374
+README.md
+  s_08bb3362b03ef4::t_6050cfb289e72e 46,65,71
+  s_08bb3362b03ef4::t_41bda1e2701e23 72
+README-EN.md
+  s_08bb3362b03ef4::t_6050cfb289e72e 46,65,71-72,348
+src/core/engine.ts
+  s_08bb3362b03ef4::t_c6f856f42cd7bb 3,89,91-126
+  s_08bb3362b03ef4::t_ce969dfae2c8ae 2,67-88
+  s_08bb3362b03ef4::t_77da298ddd7f08 90
+  s_08bb3362b03ef4::t_4619a1053ffa5b 127
+package.json
+  s_08bb3362b03ef4::t_6050cfb289e72e 3
+src/core/candidates.ts
+  s_08bb3362b03ef4::t_2cefe18afd8049 2,5,46-59,76-105,107,138-140,149-150,174-177
+  s_08bb3362b03ef4::t_e62a2f2a718ef0 60-75,141-148
+package-lock.json
+  s_08bb3362b03ef4::t_2d23569d2ec232 3,9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "21be98f698cdef4b672219259d2954193cfcc2f5",
+  "prompts": {},
+  "sessions": {
+    "s_08bb3362b03ef4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29bbb-8ff1-7f91-8c70-7fd2b68ecac9",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "dingxinyi.2 <dingxinyi.2@jd.com>"
+    }
+  }
+}
