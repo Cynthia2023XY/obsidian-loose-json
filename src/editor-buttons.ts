@@ -22,7 +22,7 @@ class FormatWidget extends WidgetType {
   constructor(from: number, action: BlockAction, private labels: readonly string[]) {super(); this.from = from; this.action = action;}
   /** 同一位置无需重建 DOM */
   eq(other: FormatWidget): boolean {return other.from === this.from && other.action === this.action && other.labels === this.labels;}
-  /** 在围栏行右侧创建可聚焦按钮 */
+  /** 在开头围栏文本之后创建可聚焦按钮 */
   toDOM(view: EditorView): HTMLElement {
     // 使用 view 所属窗口，避免弹出窗口中的全局 document 混用。
     const wrapper = view.dom.ownerDocument.createElement('span');

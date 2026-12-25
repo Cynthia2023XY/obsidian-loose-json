@@ -1,19 +1,11 @@
-/* 仅在本插件提供操作的围栏行，让原生标注参与排布，按钮紧邻其左侧。 */
-.markdown-source-view .cm-line:has(.loose-json-editor-action:not(.loose-json-cbc-adapted)) .code-block-flair {
-  position: static;
-  float: right;
-  margin-inline-start: 8px;
-}
-.loose-json-editor-action { float: right; margin-inline-start: 8px; }
 .loose-json-format-button { font-family: var(--font-interface); font-size: var(--font-smallest); line-height: 1.2; padding: 2px 8px; height: 24px; min-height: 24px; border-radius: var(--radius-s); border: 1px solid transparent; color: var(--text-muted); background: var(--background-secondary); box-shadow: none; cursor: pointer; }
 .loose-json-format-button:hover { color: var(--text-normal); background: var(--background-modifier-hover); }
 .loose-json-format-button:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: 2px; }
-/* 浮动按钮比原围栏行更高，为整颗按钮留出空间，防止下一行背景覆盖底角。 */
-.markdown-source-view .cm-line:has(.loose-json-editor-action:not(.loose-json-cbc-adapted)) { min-height: 28px; }
+/* 按钮跟随开头围栏排版，右上角留给 Obsidian 的原生复制入口。 */
 .markdown-source-view .cm-line .loose-json-editor-action {
-  position: relative;
-  z-index: 1;
   display: inline-flex;
+  vertical-align: middle;
+  margin-inline-start: 8px;
   margin-block: 2px;
 }
 /* 编辑视图使用独立选择器，保持按钮底部圆角而不依赖阅读视图规则。 */
@@ -23,17 +15,7 @@
   margin: 0;
 }
 
-.markdown-source-view .cm-line:has(.loose-json-editor-action:not(.loose-json-cbc-adapted)) .code-block-flair { font-family: var(--font-interface); font-size: var(--font-smallest); line-height: 1.2; padding: 2px 8px; height: 24px; min-height: 24px; border: 1px solid transparent; border-radius: var(--radius-s); background: var(--background-secondary); box-sizing: border-box; }
-/* 标注采用与按钮相同的居中排布，统一文字基线并保留底部圆角。 */
-.markdown-source-view .cm-line:has(.loose-json-editor-action:not(.loose-json-cbc-adapted)) .code-block-flair {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  margin-block: 2px;
-  border-radius: 8px;
-}
-.is-mobile .loose-json-format-button, .is-mobile .cm-line:has(.loose-json-editor-action:not(.loose-json-cbc-adapted)) .code-block-flair { min-height: 36px; }
-.is-mobile .cm-line:has(.loose-json-editor-action:not(.loose-json-cbc-adapted)) { min-height: 40px; }
+.is-mobile .loose-json-format-button { min-height: 36px; }
 .markdown-rendered pre.loose-json-code-block,
 .markdown-source-view pre.loose-json-code-block { position: relative; }
 /* 原生代码块按钮规则会单独设置底角；在阅读和实时预览中明确覆盖四角。 */
@@ -94,9 +76,6 @@
 @media (max-width: 600px) {
   .loose-json-comparison { grid-template-columns: 1fr; }
   .loose-json-format-button { min-height: 36px; }
-  /* 窄窗口按钮增高时，操作行和语言标注同步增高，保持底角可见。 */
-  .markdown-source-view .cm-line:has(.loose-json-editor-action:not(.loose-json-cbc-adapted)) { min-height: 40px; }
-  .markdown-source-view .cm-line:has(.loose-json-editor-action:not(.loose-json-cbc-adapted)) .code-block-flair { min-height: 36px; }
 }
 
 /* CBC 工具栏共享自然布局，不再用固定右侧偏移与复制按钮抢占位置。 */
@@ -115,7 +94,7 @@ pre.loose-json-code-block > .loose-json-reading-action.loose-json-cbc-adapted { 
   height: auto;
 }
 .markdown-source-view .cm-line.codeblock-customizer-line > .loose-json-editor-action:not(.loose-json-cbc-adapted) {
-  float: none;
+  margin-inline-start: 0;
   display: flex;
   justify-content: flex-end;
   padding-top: calc(var(--language-icon-size, 32px) + 8px);
